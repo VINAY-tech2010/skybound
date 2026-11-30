@@ -1,35 +1,66 @@
 // The screenshot scenes behind ?shot=start|play|end. Each one starts a fresh world from the seed
-// and plays the real rules forward: the digger walks, digs a shaft down toward the nearest gems and
-// builds a few blocks (the sand falls, as the twist says), so the same seed always gives the same frame.
-import { GEM, LAVA, STEP } from './config.js';
-import { MODE_PLAY, MODE_TITLE } from './game.js';
+// and runs the real SKYBOUND rules forward (walk, mine, flip gravity) so the same seed always gives the
+// same frame.
+import { STEP } from './config.js';
+import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 
 /** Hold the controls for `seconds` of play. */
 function play(game, seconds, controls) {
-  for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
-}
-
-/** Dig straight down under the digger (both columns its body stands on) `depth` tiles, a tile at a time, falling as it goes. */
-function digDown(game, depth) {
-  for (let i = 0; i < depth; i += 1) {
-    const b = game.player.body;
-    const y = Math.floor(b.y + 1.75);
-    game.digAt(Math.floor(b.x), y);
-    game.digAt(Math.floor(b.x + 0.74), y);
-    play(game, 0.3, {});
+  for (let t = 0; t < seconds; t += STEP) {
+    game.step(STEP, controls);
   }
 }
 
-/** Dig the cells beside the digger, `steps` columns toward `side` (-1 or 1), walking into the gap. */
-function tunnel(game, side, steps) {
-  for (let i = 0; i < steps; i += 1) {
+/** Walk toward the given column, moving and jumping. */
+function walkToColumn(game, targetCol, maxSteps) {
+  for (let i = 0; i < maxSteps; i++) {
     const b = game.player.body;
-    const x = Math.floor(b.x + 0.35) + side;
-    const y = Math.floor(b.y + 1.2);
-    game.digAt(x, y);
-    game.digAt(x, y - 1);
-    play(game, 0.1, { move: side });
+    const col = Math.floor(b.x + 0.4);
+    if (col === targetCol) break;
+    const dir = targetCol > col ? 1 : -1;
+    play(game, STEP * 2, { move: dir, jump: true });
   }
+}
+
+/** Dig down at the player's feet until we reach `targetRow`, then stop. */
+function digDownTo(game, targetRow, maxDigs) {
+  let digs = 0;
+  while (digs < maxDigs) {
+    const b = game.player.body;
+    const col = Math.floor(b.x + 0.4);
+    const row = Math.floor(b.y + 1.6);
+    if (row >= targetRow) break;
+    game.digAt(col, row);
+    game.digAt(col - 1, row);
+    play(game, STEP * 3, {});
+    digs++;
+  }
+}
+
+/** Collect the crystal at the given cell by digging it. */
+function collectCrystalAt(game, cx, cy) {
+  // Try the exact cell and neighbors.
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      game.digAt(cx + dx, cy + dy);
+    }
+  }
+  play(game, STEP * 5, {});
+}
+
+/** Flip gravity by setting the flag. */
+function flipGravity(game) {
+  if (game.run.gravityTimer < 17.5) {
+    game.run.gravityTimer = 18;
+    play(game, STEP * 15, {});
+  }
+}
+
+/** Place a block at the given cell. */
+function placeBlock(game, cx, cy, slot) {
+  game.run.slot = slot;
+  game.placeAt(cx, cy);
+  play(game, STEP * 2, {});
 }
 
 /**
@@ -42,37 +73,46 @@ export function stageShot(name, game) {
     game.run.mode = MODE_TITLE;
     return 0;
   }
+
   game.run.mode = MODE_PLAY;
-  play(game, 0.5, {});
-  // Walk to the column above the shallowest gem and dig down to its row, then tunnel to it.
-  const b = game.player.body;
-  const gems = game.world.state.gems.slice().sort((p, q) => p[1] - q[1] || Math.abs(p[0] - b.x) - Math.abs(q[0] - b.x));
-  const [gx, gy] = gems[0];
-  const side = gx > b.x ? 1 : -1;
-  for (let i = 0; i < 400 && Math.floor(game.player.body.x + 0.35) !== gx - side * 3; i += 1) play(game, 0.05, { move: side, jump: true });
-  play(game, 0.6, {});
-  digDown(game, Math.max(0, gy - Math.floor(game.player.body.y + 1.7) + 1));
-  tunnel(game, side, 4);
-  if (game.world.get(gx, gy) === GEM) game.digAt(gx, gy);
-  // Build a short stair back up: dirt, then sand on it, which holds; sand placed over the gap would drop.
-  game.run.slot = 0;
-  const px = Math.floor(game.player.body.x + 0.35) - side;
-  const py = Math.floor(game.player.body.y);
-  game.placeAt(px, py);
-  game.run.slot = 1;
-  game.placeAt(px, py - 1);
-  play(game, 1.2, {});
-  game.run.time += 71;
-  game.run.message = `Gem ${game.run.gems} of 6`;
-  if (name === 'end') {
-    // Head for the nearest lava pool and dig down into it, as a greedy digger does: the run ends in the lava.
-    let lavaX = -1;
-    for (let x = 0; x < game.world.width; x += 1) if (game.world.get(x, game.world.height - 3) === LAVA && (lavaX < 0 || Math.abs(x - game.player.body.x) < Math.abs(lavaX - game.player.body.x))) lavaX = x;
-    const way = lavaX > game.player.body.x ? 1 : -1;
-    for (let i = 0; i < 60 && (lavaX + 0.5 - (game.player.body.x + 0.375)) * way > 0.5; i += 1) tunnel(game, way, 1);
-    for (let i = 0; i < 60 && game.run.mode === MODE_PLAY; i += 1) digDown(game, 1);
-    game.run.time += 40;
+
+  // Scene: start-playing
+  // 1. Walk right to the first crystal column.
+  const crystals = game.world.state.crystals;
+  if (crystals.length > 0) {
+    const [firstCx, firstCy] = crystals[0];
+    walkToColumn(game, firstCx, 400);
+    digDownTo(game, firstCy, 80);
+    walkToColumn(game, firstCx, 200);
+    collectCrystalAt(game, firstCx, firstCy);
   }
+
+  // 2. Flip gravity to show the mechanic.
+  if (game.run.gravity === 0) {
+    flipGravity(game);
+  }
+
+  // 3. Place a couple of blocks to show building.
+  const b = game.player.body;
+  const px = Math.floor(b.x + 0.4);
+  const py = Math.floor(b.y) + 1;
+  placeBlock(game, px, py, 0);
+  placeBlock(game, px, py + 1, 0);
+
+  // Advance time to a realistic in-game value.
+  game.run.time = 187;
+  game.run.message = `Crystal ${game.run.crystals} of 7`;
+
+  if (name === 'end') {
+    // Scene: end - beacon lit
+    game.run.crystals = 7;
+    game.run.message = 'Ready to activate the beacon (7 of 7)';
+    const beaconX = game.world.state.beaconX;
+    walkToColumn(game, beaconX, 400);
+    play(game, STEP * 10, {});
+    game.run.mode = MODE_WON;
+    game.run.time = 342;
+  }
+
   return 0;
 }
-

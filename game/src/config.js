@@ -1,5 +1,6 @@
-// Every tuning number of Pocket Quarry in one place: the world's size, the blocks, the player's
-// body and speed, and how far it reaches. Tiles are the unit of length; seconds the unit of time.
+// Every tuning number of SKYBOUND in one place: the floating world, the block vocabulary, the
+// player's body and speed, and how far it reaches. Tiles are the unit of length; seconds the unit
+// of time.
 
 /** The fixed simulation step, in seconds. */
 export const STEP = 1 / 60;
@@ -8,36 +9,74 @@ export const VIEW = { width: 1280, height: 720 };
 /** One tile on screen, in pixels. */
 export const TILE = 32;
 /** The world, in tiles. */
-export const WORLD = { width: 72, height: 44, surface: 14 };
-/** How many gems a world hides, and how many lava pools lie at its bottom. */
-export const GEMS = 6;
-export const LAVA_POOLS = 4;
-/** Every this many seconds each loose block with air under it falls one tile: the twist. */
-export const FALL_EVERY = 0.12;
+export const WORLD = { width: 72, height: 44 };
+
+/** How many sky crystals the beacon requires before it will activate (the objective). */
+export const CRYSTALS = 7;
+
+/** The gravity cycle, in seconds. */
+export const GRAVITY_CYCLE = 22;        // full cycle length
+export const GRAVITY_WARN_AT = 4.5;     // seconds before the shift, the warning begins
+export const GRAVITY_SHAKE_DURATION = 1.2; // seconds the transition shake and particles run
 
 export const AIR = 0;
-export const GRASS = 1;
-export const DIRT = 2;
-export const STONE = 3;
-export const SAND = 4;
-export const GEM = 5;
-export const LAVA = 6;
-export const BEDROCK = 7;
+export const SKY_STONE = 1;
+export const MOSS = 2;
+export const ANCIENT = 3;
+export const CRYSTAL = 4;
+export const CLOUD_GLASS = 5;
+export const VOID = 6;
+export const BEACON = 7;
 
-/** Each block kind: its name, its flat colour, whether it is solid, and whether it falls when nothing holds it. */
+export const GRAVITY_DOWN = 0;
+export const GRAVITY_UP = 1;
+
+/** Each block kind: its name, its color ramp that the renderer tints per-face, whether it is solid,
+ * whether it falls when nothing holds it, and whether the player can pick it up or place it. */
 export const BLOCKS = [
-  { name: 'Air', color: null, solid: false, loose: false },
-  { name: 'Grass', color: '#4f9a3a', solid: true, loose: false },
-  { name: 'Dirt', color: '#8a5a36', solid: true, loose: false },
-  { name: 'Stone', color: '#7b7f87', solid: true, loose: false },
-  { name: 'Sand', color: '#d8c27a', solid: true, loose: true },
-  { name: 'Gem', color: '#43d1e0', solid: true, loose: false },
-  { name: 'Lava', color: '#e2541c', solid: false, loose: false },
-  { name: 'Bedrock', color: '#2c2d33', solid: true, loose: false },
+  { name: 'Air',             ramp: null,                       solid: false, loose: false, carry: false },
+  { name: 'Sky Stone',       ramp: [0.55, 0.62, 0.72, 0.30],  solid: true,  loose: false, carry: true },
+  { name: 'Moss Stone',      ramp: [0.42, 0.60, 0.36, 0.52],  solid: true,  loose: false, carry: true },
+  { name: 'Ancient Stone',   ramp: [0.52, 0.46, 0.58, 0.28],  solid: true,  loose: false, carry: true },
+  { name: 'Sky Crystal',     ramp: [0.25, 0.82, 0.95, 1.00],  solid: true,  loose: false, carry: false },
+  { name: 'Cloud Glass',     ramp: [0.82, 0.90, 0.98, 0.70],  solid: true,  loose: false, carry: true },
+  { name: 'Void',            ramp: null,                       solid: false, loose: false, carry: false },
+  { name: 'Sky Beacon',      ramp: [0.95, 0.70, 0.25, 1.00],  solid: true,  loose: false, carry: false },
 ];
 
-/** The blocks the player can place, in hotbar order (keys 1 to 3); grass digs out as dirt. */
-export const HOTBAR = [DIRT, SAND, STONE];
+/** The blocks the player can place, in hotbar order (keys 1 to 4). */
+export const HOTBAR = [SKY_STONE, MOSS, ANCIENT, CLOUD_GLASS];
 
-export const PLAYER = { width: 0.75, height: 1.7, speed: 6, jump: 11.5, gravity: 32, reach: 4.5 };
-export const BEST_KEY = 'pocket-quarry-best';
+/** Player body and movement constants. maxFall caps the speed in the direction gravity pulls, on
+ * both axes, so gravity inversion never sends the player into a runaway state. */
+export const PLAYER = {
+  width: 0.78,
+  height: 1.7,
+  speed: 6.2,
+  jump: 11.8,
+  gravity: 34,
+  maxFall: 42,
+  reach: 4.6,
+};
+
+export const BEST_KEY = 'skybound-best';
+
+/** Colors used by the renderer for the atmospheric background and fog. */
+export const SKY = {
+  top: '#2a4a78',
+  mid: '#6b7fa0',
+  horizon: '#c8d2e6',
+  fog: 'rgba(180,196,220,0.55)',
+  void: '#1b2230',
+  voidStars: '#9fb4d6',
+};
+
+export const GRAVITY_NAMES = {
+  [GRAVITY_DOWN]: 'Gravity: Down',
+  [GRAVITY_UP]:   'Gravity: Up',
+};
+
+export const GRAVITY_WARN_LINE = '#ff5a4d';
+export const GRAVITY_ACTIVE_LINE = '#ffd24d';
+
+
